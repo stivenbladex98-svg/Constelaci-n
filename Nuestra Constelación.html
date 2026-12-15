@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nuestra Constelación</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cormorant Garamond (elegante/romántica) y Plus Jakarta Sans (limpia/moderna) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        night: {
+                            950: '#04060e',
+                            900: '#080d1e',
+                            800: '#0f1733',
+                        },
+                        star: {
+                            100: '#fef9c3',
+                            300: '#fde047',
+                            400: '#facc15',
+                            500: '#eab308',
+                            glow: 'rgba(250, 204, 21, 0.65)'
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-8px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos base y scrollbar personalizada */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        input, textarea {
+            user-select: text;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(ellipse at bottom, #0d152e 0%, #050814 60%, #020308 100%);
+            color: #f8fafc;
+        }
+
+        /* Scrollbar sutil para la carta final y editor */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 51, 0.3);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(250, 204, 21, 0.35);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(250, 204, 21, 0.6);
+        }
+
+        /* Efecto cristal oscuro con borde dorado */
+        .parchment-card {
+            background: linear-gradient(145deg, rgba(12, 18, 38, 0.88) 0%, rgba(7, 11, 24, 0.94) 100%);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(250, 204, 21, 0.32);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), inset 0 0 25px rgba(250, 204, 21, 0.06);
+        }
+
+        /* Brillo texto dorado */
+        .text-gold-glow {
+            text-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+        }
+
+        /* Animaciones de transición de modales */
+        .modal-enter {
+            animation: modalFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.93) translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased relative selection:bg-star-400/30 selection:text-star-100">
+
+    <!-- Lienzo principal interactivo para estrellas, constelación, fugaces y polvo estelar -->
+    <canvas id="skyCanvas" class="fixed inset-0 w-full h-full block z-0 cursor-pointer"></canvas>
+
+    <!-- Capa de Interfaz Superior (HUD) -->
+    <header class="fixed top-0 left-0 right-0 z-20 px-4 py-4 sm:px-8 sm:py-6 flex items-center justify-between pointer-events-none">
+        <!-- Contador discreto de estrellas -->
+        <div class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-night-900/70 backdrop-blur-md border border-star-400/25 shadow-lg">
+            <span class="relative flex h-2.5 w-2.5">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-star-300 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-star-400"></span>
+            </span>
+            <span class="text-xs sm:text-sm font-medium tracking-wide text-amber-100/90">
+                Estrellas: <strong id="discoveredCount" class="text-star-300 font-semibold">0</strong> / <span id="totalStarsCount">7</span>
+            </span>
+        </div>
+
+        <!-- Botones de utilidad: Música ambiental y Personalizar -->
+        <div class="pointer-events-auto flex items-center gap-2 sm:gap-3">
+            <!-- Botón de Música Ambiental (Web Audio API) -->
+            <button id="audioToggleBtn" aria-label="Activar o silenciar música" title="Música ambiental"
+                class="p-2.5 sm:p-3 rounded-full bg-night-900/70 hover:bg-night-800/90 backdrop-blur-md border border-star-400/25 text-amber-100/80 hover:text-star-300 transition-all duration-300 shadow-lg active:scale-95">
+                <!-- Icono Silenciado por defecto -->
+                <svg id="iconSoundOff" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+                <!-- Icono Sonido Activo -->
+                <svg id="iconSoundOn" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-star-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+            </button>
+
+            <!-- Botón Discreto de Edición / Personalización -->
+            <button id="editToggleBtn" aria-label="Personalizar mensajes" title="Personalizar carta y estrellas"
+                class="p-2.5 sm:p-3 rounded-full bg-night-900/70 hover:bg-night-800/90 backdrop-blur-md border border-star-400/25 text-amber-100/80 hover:text-star-300 transition-all duration-300 shadow-lg active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Título Superior Sutil e Instrucción -->
+    <div id="introBanner" class="fixed top-16 sm:top-20 left-0 right-0 z-10 text-center px-4 pointer-events-none transition-opacity duration-700">
+        <h1 id="mainTitleDisplay" class="font-serif italic text-2xl sm:text-4xl md:text-5xl text-amber-100/95 text-gold-glow tracking-wide">
+            Para ti, mi luz favorita
+        </h1>
+        <p id="subHintDisplay" class="mt-1.5 text-xs sm:text-sm text-amber-200/65 font-light tracking-wider">
+            Toca cada estrella amarilla para descubrir lo que guardan para ti
+        </p>
+    </div>
+
+    <!-- Botón Inferior Flotante: "Abrir carta final" (Se desbloquea al visitar las 7 estrellas) -->
+    <div id="finalLetterTriggerContainer" class="fixed bottom-6 sm:bottom-10 left-0 right-0 z-20 flex justify-center px-4 pointer-events-none transition-all duration-700 opacity-0 translate-y-6">
+        <button id="openFinalLetterBtn"
+            class="pointer-events-auto group relative inline-flex items-center gap-3 px-6 py-3.5 sm:px-8 sm:py-4 rounded-full bg-gradient-to-r from-amber-500/25 via-star-400/30 to-amber-500/25 hover:from-amber-500/40 hover:via-star-400/45 hover:to-amber-500/40 backdrop-blur-md border border-star-300/60 text-star-100 font-serif text-lg sm:text-xl tracking-wide shadow-[0_0_30px_rgba(250,204,21,0.35)] hover:shadow-[0_0_45px_rgba(250,204,21,0.6)] transition-all duration-300 active:scale-95">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-star-300 animate-pulse" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2l2.4 7.4h7.6l-6.2 4.5 2.4 7.4-6.2-4.5-6.2 4.5 2.4-7.4-6.2-4.5h7.6z"/>
+            </svg>
+            <span>Abrir carta final</span>
+        </button>
+    </div>
+
+    <!-- MODAL 1: Tarjeta Flotante de Estrella Individual -->
+    <div id="starModal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-night-950/60 backdrop-blur-xs">
+        <div class="parchment-card modal-enter relative w-full max-w-md rounded-3xl p-6 sm:p-8 text-center">
+            <!-- Ornamento estrella superior -->
+            <div class="mx-auto mb-3 w-11 h-11 rounded-full bg-star-400/15 border border-star-300/40 flex items-center justify-center shadow-[0_0_20px_rgba(250,204,21,0.3)]">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-star-300" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 1l3.09 6.26L22 8.27l-5 4.87 1.18 6.88L12 16.77l-6.18 3.25L7 13.14 2 8.27l6.91-1.01L12 1z"/>
+                </svg>
+            </div>
+
+            <span id="starModalNumber" class="text-[11px] uppercase tracking-[0.2em] text-star-300/80 font-medium">
+                Estrella I de VII
+            </span>
+
+            <h2 id="starModalTitle" class="mt-1 font-serif italic text-2xl sm:text-3xl text-amber-100 text-gold-glow">
+                Título de la estrella
+            </h2>
+
+            <div class="my-4 h-px w-24 mx-auto bg-gradient-to-r from-transparent via-star-400/50 to-transparent"></div>
+
+            <p id="starModalMessage" class="text-sm sm:text-base text-slate-200/90 leading-relaxed font-light">
+                Mensaje romántico aquí...
+            </p>
+
+            <div class="mt-6 flex items-center justify-center gap-3">
+                <button id="closeStarModalBtn"
+                    class="px-6 py-2.5 rounded-full bg-star-400/15 hover:bg-star-400/25 border border-star-300/40 text-amber-100 text-sm font-medium transition-all duration-200 active:scale-95">
+                    Seguir mirando el cielo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Carta Final Completa -->
+    <div id="finalLetterModal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 sm:p-6 bg-night-950/80 backdrop-blur-md">
+        <div class="parchment-card modal-enter relative w-full max-w-xl max-h-[86vh] flex flex-col rounded-3xl p-6 sm:p-10">
+            <!-- Botón cerrar -->
+            <button id="closeFinalLetterBtn" aria-label="Cerrar carta"
+                class="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 rounded-full text-amber-200/60 hover:text-star-300 hover:bg-white/5 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+
+            <!-- Encabezado de la carta -->
+            <div class="text-center shrink-0">
+                <span class="text-xs uppercase tracking-[0.25em] text-star-300/80">Constelación Completa</span>
+                <h2 id="finalLetterGreeting" class="mt-1 font-serif italic text-3xl sm:text-4xl text-amber-100 text-gold-glow">
+                    Mi amor,
+                </h2>
+                <div class="my-4 h-px w-32 mx-auto bg-gradient-to-r from-transparent via-star-400/60 to-transparent"></div>
+            </div>
+
+            <!-- Cuerpo desplazable de la carta -->
+            <div id="finalLetterBody" class="custom-scroll overflow-y-auto pr-2 space-y-4 text-sm sm:text-base text-slate-200/95 leading-relaxed font-light whitespace-pre-line text-left sm:text-justify">
+                <!-- Contenido inyectado por JS -->
+            </div>
+
+            <!-- Firma -->
+            <div class="mt-6 pt-4 border-t border-star-400/20 text-right shrink-0">
+                <p id="finalLetterSignature" class="font-serif italic text-xl sm:text-2xl text-star-300">
+                    Siempre tuyo
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: Panel de Personalización (Editor sin código) -->
+    <div id="editorModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-night-950/85 backdrop-blur-md">
+        <div class="parchment-card modal-enter relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl p-5 sm:p-8">
+            <div class="flex items-center justify-between pb-4 border-b border-star-400/20 shrink-0">
+                <div>
+                    <h3 class="font-serif italic text-2xl sm:text-3xl text-amber-100">Personalizar Regalo</h3>
+                    <p class="text-xs text-amber-200/70">Edita los textos; se guardarán automáticamente en este navegador.</p>
+                </div>
+                <button id="closeEditorBtn" class="p-2 rounded-full text-amber-200/60 hover:text-star-300 hover:bg-white/5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Formulario scrollable -->
+            <div id="editorFormContainer" class="custom-scroll overflow-y-auto py-4 pr-2 space-y-5 text-sm">
+                <!-- Datos generales -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-star-300/90 mb-1">Título del cielo</label>
+                        <input type="text" id="inputMainTitle" class="w-full px-3.5 py-2 rounded-xl bg-night-950/80 border border-star-400/30 text-amber-50 focus:outline-none focus:border-star-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-star-300/90 mb-1">Encabezado de la carta final</label>
+                        <input type="text" id="inputFinalGreeting" class="w-full px-3.5 py-2 rounded-xl bg-night-950/80 border border-star-400/30 text-amber-50 focus:outline-none focus:border-star-300">
+                    </div>
+                </div>
+
+                <!-- Lista dinámica de las 7 estrellas -->
+                <div>
+                    <h4 class="text-xs uppercase tracking-wider text-star-300 font-semibold mb-3">Mensajes de las 7 Estrellas</h4>
+                    <div id="starsEditorList" class="space-y-3">
+                        <!-- Se llena dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Carta Final -->
+                <div>
+                    <label class="block text-xs text-star-300/90 mb-1">Cuerpo de la carta final</label>
+                    <textarea id="inputFinalBody" rows="5" class="w-full px-3.5 py-2.5 rounded-xl bg-night-950/80 border border-star-400/30 text-amber-50 focus:outline-none focus:border-star-300 leading-relaxed"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-star-300/90 mb-1">Firma final</label>
+                    <input type="text" id="inputFinalSignature" class="w-full px-3.5 py-2 rounded-xl bg-night-950/80 border border-star-400/30 text-amber-50 focus:outline-none focus:border-star-300">
+                </div>
+            </div>
+
+            <!-- Botones de acción del editor -->
+            <div class="pt-4 border-t border-star-400/20 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2">
+                    <button id="resetDefaultBtn" type="button" class="px-3.5 py-2 rounded-full text-xs text-amber-200/70 hover:text-amber-100 border border-white/10 hover:border-white/25 transition">
+                        Restaurar original
+                    </button>
+                    <button id="exportLinkBtn" type="button" class="px-3.5 py-2 rounded-full text-xs text-star-300 hover:bg-star-400/15 border border-star-400/35 transition flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                        Copiar enlace listo
+                    </button>
+                </div>
+
+                <button id="saveEditorBtn" type="button" class="px-6 py-2.5 rounded-full bg-star-400 hover:bg-star-300 text-night-950 font-semibold text-sm shadow-lg transition active:scale-95">
+                    Guardar cambios
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificación Toast discreta -->
+    <div id="toastNotification" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-night-800/95 border border-star-300/40 text-amber-100 text-xs sm:text-sm shadow-xl opacity-0 pointer-events-none transition-all duration-300">
+        Enlace copiado al portapapeles
+    </div>
+
+    <script>
+        /**
+         * CONFIGURACIÓN Y DATOS POR DEFECTO
+         * Forma de constelación: Corazón estilizado celestial de 7 estrellas
+         */
+        const DEFAULT_DATA = {
+            mainTitle: "Para ti, mi luz favorita",
+            finalGreeting: "Para la dueña de mi cielo,",
+            finalBody: "Si alguna vez te preguntas cuánto significas para mí, solo mira hacia arriba en una noche despejada.\n\nCada una de estas estrellas guarda un pedacito de todo lo que siento por ti: tu sonrisa que ilumina mis días más grises, la paz que encuentro cuando estoy a tu lado y la suerte infinita de coincidir contigo en este universo tan inmenso.\n\nGracias por ser mi hogar, mi inspiración y mi constelación favorita. Te quiero hoy, mañana y en todas las vidas que nos queden por recorrer.",
+            finalSignature: "Con todo mi amor, siempre tuyo ✨",
+            stars: [
+                {
+                    id: 0,
+                    roman: "I",
+                    title: "El primer destello",
+                    message: "Desde el instante en que llegaste a mi vida, todo cobró un brillo distinto. Eres esa casualidad bonita que jamás dejaré de agradecer.",
+                    // Coordenadas normalizadas en forma de corazón celestial
+                    nx: 0.50, ny: 0.36
+                },
+                {
+                    id: 1,
+                    roman: "II",
+                    title: "Tu sonrisa",
+                    message: "Tienes la magia de iluminar cualquier lugar con solo sonreír. Es, sin duda, mi vista favorita en todo el mundo.",
+                    nx: 0.34, ny: 0.25
+                },
+                {
+                    id: 2,
+                    roman: "III",
+                    title: "Nuestra calma",
+                    message: "Contigo aprendí que el amor verdadero no hace ruido: se siente como paz, como refugio y como estar exactamente donde debo estar.",
+                    nx: 0.20, ny: 0.39
+                },
+                {
+                    id: 3,
+                    roman: "IV",
+                    title: "El centro de todo",
+                    message: "En medio de tantos días acelerados, pensar en ti siempre es mi pausa favorita. Eres el latido más bonito de mi historia.",
+                    nx: 0.50, ny: 0.72
+                },
+                {
+                    id: 4,
+                    roman: "V",
+                    title: "Tu forma de ser",
+                    message: "Admiro tu ternura, tu fuerza y esa manera tan tuya de hacer que los momentos simples se vuelvan recuerdos inolvidables.",
+                    nx: 0.80, ny: 0.39
+                },
+                {
+                    id: 5,
+                    roman: "VI",
+                    title: "Nuestros sueños",
+                    message: "Cada plan que imagino a futuro tiene tu nombre escrito. No importa el destino, mientras sea caminando de tu mano.",
+                    nx: 0.66, ny: 0.25
+                },
+                {
+                    id: 6,
+                    roman: "VII",
+                    title: "Mi promesa",
+                    message: "Pase lo que pase, siempre seré tu lugar seguro y quien celebre cada uno de tus pasos. Eres mi estrella guía.",
+                    nx: 0.50, ny: 0.51
+                }
+            ]
+        };
+
+        // Conexiones entre estrellas para dibujar un corazón geométrico con estrella interior
+        const CONSTELLATION_EDGES = [
+            [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], // Contorno del corazón
+            [0, 6], [6, 3], [2, 6], [4, 6]                  // Líneas interiores de luz
+        ];
+
+        // Estado global de la aplicación
+        let appData = loadAppData();
+        let visitedStars = new Set();
+        let activeStarIndex = null;
+        let hoveredStarIndex = null;
+
+        // Elementos del DOM
+        const canvas = document.getElementById('skyCanvas');
+        const ctx = canvas.getContext('2d');
+        const discoveredCountEl = document.getElementById('discoveredCount');
+        const totalStarsCountEl = document.getElementById('totalStarsCount');
+        const finalLetterTriggerContainer = document.getElementById('finalLetterTriggerContainer');
+
+        /**
+         * CARGA Y PERSISTENCIA DE DATOS (URL Hash o LocalStorage)
+         */
+        function loadAppData() {
+            try {
+                // 1. Revisar si viene un regalo personalizado en la URL (#regalo=...)
+                const hash = window.location.hash;
+                if (hash && hash.startsWith('#regalo=')) {
+                    const encoded = hash.replace('#regalo=', '');
+                    const decodedJson = decodeURIComponent(escape(atob(encoded)));
+                    const parsed = JSON.parse(decodedJson);
+                    if (parsed && parsed.stars && parsed.stars.length === 7) {
+                        return parsed;
+                    }
+                }
+                // 2. Revisar localStorage
+                const saved = localStorage.getItem('constelacion_amor_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.stars && parsed.stars.length === 7) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('No se pudieron cargar datos personalizados, usando predeterminados.', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        function saveAppData(newData) {
+            appData = newData;
+            try {
+                localStorage.setItem('constelacion_amor_v1', JSON.stringify(appData));
+            } catch (e) {
+                console.warn('No se pudo guardar en localStorage:', e);
+            }
+            applyTextsToUI();
+        }
+
+        function applyTextsToUI() {
+            document.getElementById('mainTitleDisplay').textContent = appData.mainTitle;
+            document.getElementById('finalLetterGreeting').textContent = appData.finalGreeting;
+            document.getElementById('finalLetterBody').textContent = appData.finalBody;
+            document.getElementById('finalLetterSignature').textContent = appData.finalSignature;
+            totalStarsCountEl.textContent = appData.stars.length;
+        }
+
+        /**
+         * MOTOR DE AUDIO AMBIENTAL (Web Audio API - Vals lento 3/4 estilo caja de música / arpa nostálgica)
+         */
+        let audioCtx = null;
+        let isMusicPlaying = false;
+        let musicInterval = null;
+        let delayNode = null;
+        let feedbackGain = null;
+
+        // Frecuencias en La Mayor (A Major) para un timbre cálido, dulce y soñador
+        const N = {
+            A2: 110.00, E3: 164.81, Fs3: 185.00, D3: 146.83, B2: 123.47,
+            A3: 220.00, B3: 246.94, Cs4: 277.18, D4: 293.66, E4: 329.63,
+            Fs4: 369.99, Gs4: 415.30, A4: 440.00, B4: 493.88, Cs5: 554.37,
+            D5: 587.33, E5: 659.25, Fs5: 739.99, Gs5: 830.61, A5: 880.00
+        };
+
+        // Secuencia de vals lento en 3/4 (48 corcheas / pulsos = 16 compases de 3/4 en bucle suave)
+        // Cada paso tiene: bass (arpegio de arpa/banjo suave) y melody (nota cantabile opcional)
+        const WALTZ_SEQUENCE = [
+            // Compás 1: A mayor (I) - Inicio ascendente soñador
+            { bass: N.A2,  melody: N.A4,  dur: 1.8 },
+            { bass: N.E3,  melody: null,  dur: 0.9 },
+            { bass: N.A3,  melody: N.Cs5, dur: 1.4 },
+            // Compás 2: A mayor
+            { bass: N.E3,  melody: N.E5,  dur: 2.2 },
+            { bass: N.Cs4, melody: null,  dur: 0.9 },
+            { bass: N.A3,  melody: N.Fs5, dur: 1.4 },
+            // Compás 3: F#m7 (vi) - Giro nostálgico
+            { bass: N.Fs3, melody: N.E5,  dur: 2.4 },
+            { bass: N.Cs4, melody: null,  dur: 0.9 },
+            { bass: N.A4,  melody: N.Cs5, dur: 1.4 },
+            // Compás 4: F#m7
+            { bass: N.Fs3, melody: N.B4,  dur: 2.6 },
+            { bass: N.Cs4, melody: null,  dur: 0.9 },
+            { bass: N.Fs4, melody: null,  dur: 0.9 },
+
+            // Compás 5: Dmaj7 (IV) - Calidez emocional
+            { bass: N.D3,  melody: N.A4,  dur: 1.8 },
+            { bass: N.A3,  melody: null,  dur: 0.9 },
+            { bass: N.Fs4, melody: N.B4,  dur: 1.4 },
+            // Compás 6: Dmaj7
+            { bass: N.D3,  melody: N.Cs5, dur: 2.2 },
+            { bass: N.A3,  melody: null,  dur: 0.9 },
+            { bass: N.E4,  melody: N.D5,  dur: 1.4 },
+            // Compás 7: E7sus4 -> E (V) - Suspiro dulce
+            { bass: N.E3,  melody: N.B4,  dur: 2.5 },
+            { bass: N.B3,  melody: null,  dur: 0.9 },
+            { bass: N.Gs4, melody: null,  dur: 0.9 },
+            // Compás 8: E
+            { bass: N.E3,  melody: N.Gs4, dur: 2.0 },
+            { bass: N.B3,  melody: N.A4,  dur: 1.2 },
+            { bass: N.E4,  melody: N.B4,  dur: 1.4 },
+
+            // Compás 9: A mayor (I) - Segunda frase
+            { bass: N.A2,  melody: N.Cs5, dur: 1.9 },
+            { bass: N.E3,  melody: null,  dur: 0.9 },
+            { bass: N.A3,  melody: N.E5,  dur: 1.5 },
+            // Compás 10: A mayor (clímax tierno)
+            { bass: N.E3,  melody: N.A5,  dur: 2.4 },
+            { bass: N.Cs4, melody: null,  dur: 0.9 },
+            { bass: N.A3,  melody: N.Gs5, dur: 1.4 },
+            // Compás 11: F#m (vi)
+            { bass: N.Fs3, melody: N.Fs5, dur: 2.2 },
+            { bass: N.Cs4, melody: null,  dur: 0.9 },
+            { bass: N.A4,  melody: N.E5,  dur: 1.4 },
+            // Compás 12: D mayor (IV)
+            { bass: N.D3,  melody: N.D5,  dur: 2.4 },
+            { bass: N.A3,  melody: null,  dur: 0.9 },
+            { bass: N.Fs4, melody: N.Cs5, dur: 1.4 },
+
+            // Compás 13: Bm7 (ii)
+            { bass: N.B2,  melody: N.B4,  dur: 1.9 },
+            { bass: N.Fs3, melody: null,  dur: 0.9 },
+            { bass: N.D4,  melody: N.Cs5, dur: 1.4 },
+            // Compás 14: E7 (V)
+            { bass: N.E3,  melody: N.D5,  dur: 2.0 },
+            { bass: N.B3,  melody: N.B4,  dur: 1.3 },
+            { bass: N.Gs4, melody: N.Gs4, dur: 1.4 },
+            // Compás 15: A mayor (I) - Resolución en paz
+            { bass: N.A2,  melody: N.A4,  dur: 2.8 },
+            { bass: N.E3,  melody: null,  dur: 1.0 },
+            { bass: N.Cs4, melody: null,  dur: 1.0 },
+            // Compás 16: A mayor (respiro antes de repetir)
+            { bass: N.A3,  melody: N.E5,  dur: 2.6 },
+            { bass: N.E3,  melody: null,  dur: 1.0 },
+            { bass: N.A2,  melody: null,  dur: 1.0 }
+        ];
+
+        let waltzStep = 0;
+
+        function initAudioGraph() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                // Eco / reverb ligero para dar sensación de cielo nocturno amplio
+                delayNode = audioCtx.createDelay();
+                delayNode.delayTime.value = 0.36;
+                feedbackGain = audioCtx.createGain();
+                feedbackGain.gain.value = 0.28;
+
+                const delayFilter = audioCtx.createBiquadFilter();
+                delayFilter.type = 'lowpass';
+                delayFilter.frequency.value = 1800;
+
+                delayNode.connect(delayFilter);
+                delayFilter.connect(feedbackGain);
+                feedbackGain.connect(delayNode);
+                delayFilter.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playCelestialNote(freq, duration = 2.0, volume = 0.045, isBass = false) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+
+            const osc = audioCtx.createOscillator();
+            const overtoneOsc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const overtoneGain = audioCtx.createGain();
+
+            // Timbre cálido: fundamental senoidal + armónico suave tipo arpa/caja de música
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+
+            overtoneOsc.type = isBass ? 'triangle' : 'sine';
+            overtoneOsc.frequency.setValueAtTime(freq * 2, now);
+            overtoneGain.gain.setValueAtTime(isBass ? 0.12 : 0.18, now);
+
+            // Ataque pulsado suave (como cuerda de arpa/banjo o lámina de caja musical)
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.025);
+            gain.gain.exponentialRampToValueAtTime(volume * 0.45, now + 0.35);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+            osc.connect(gain);
+            overtoneOsc.connect(overtoneGain);
+            overtoneGain.connect(gain);
+
+            gain.connect(audioCtx.destination);
+            if (delayNode && !isBass) {
+                gain.connect(delayNode);
+            }
+
+            osc.start(now);
+            overtoneOsc.start(now);
+            osc.stop(now + duration + 0.08);
+            overtoneOsc.stop(now + duration + 0.08);
+        }
+
+        function playWaltzBeat() {
+            if (!isMusicPlaying) return;
+            const step = WALTZ_SEQUENCE[waltzStep % WALTZ_SEQUENCE.length];
+            const isDownbeat = (waltzStep % 3) === 0;
+
+            // Arpegio de acompañamiento en 3/4 (tiempo 1 un poco más presente, tiempos 2 y 3 suaves)
+            if (step.bass) {
+                playCelestialNote(step.bass, isDownbeat ? 1.6 : 1.1, isDownbeat ? 0.036 : 0.022, true);
+            }
+            // Melodía principal expresiva
+            if (step.melody) {
+                playCelestialNote(step.melody, step.dur, 0.048, false);
+            }
+
+            waltzStep++;
+        }
+
+        function toggleAmbientMusic() {
+            const iconOff = document.getElementById('iconSoundOff');
+            const iconOn = document.getElementById('iconSoundOn');
+
+            if (!isMusicPlaying) {
+                initAudioGraph();
+                isMusicPlaying = true;
+                iconOff.classList.add('hidden');
+                iconOn.classList.remove('hidden');
+
+                // Iniciar inmediatamente en el compás actual
+                playWaltzBeat();
+
+                // Pulso de vals lento (~112 BPM en negras -> ~535 ms por tiempo de 3/4)
+                musicInterval = setInterval(playWaltzBeat, 540);
+            } else {
+                isMusicPlaying = false;
+                clearInterval(musicInterval);
+                iconOn.classList.add('hidden');
+                iconOff.classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('audioToggleBtn').addEventListener('click', toggleAmbientMusic);
+
+        /**
+         * SISTEMA VISUAL EN CANVAS (Estrellas de fondo, fugaces, constelación amarilla y polvo estelar)
+         */
+        let width = 0;
+        let height = 0;
+        let dpr = 1;
+
+        let backgroundStars = [];
+        let shootingStars = [];
+        let stardustParticles = [];
+        let constellationCoords = [];
+
+        function resizeCanvas() {
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+
+            initBackgroundStars();
+            computeConstellationPositions();
+        }
+
+        function initBackgroundStars() {
+            const count = Math.floor((width * height) / 4800);
+            backgroundStars = [];
+            for (let i = 0; i < count; i++) {
+                backgroundStars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    radius: Math.random() * 1.4 + 0.3,
+                    alpha: Math.random() * 0.8 + 0.2,
+                    twinkleSpeed: Math.random() * 0.02 + 0.005,
+                    twinklePhase: Math.random() * Math.PI * 2,
+                    // Algunas estrellas de fondo con leve tinte cálido
+                    warm: Math.random() > 0.72
+                });
+            }
+        }
+
+        function computeConstellationPositions() {
+            // Ajustar escala para que el corazón luzca centrado tanto en móvil vertical como en escritorio
+            const isMobile = width < 640;
+            const spreadX = isMobile ? width * 0.88 : Math.min(width * 0.65, 680);
+            const spreadY = isMobile ? height * 0.64 : Math.min(height * 0.72, 620);
+            const offsetX = (width - spreadX) / 2;
+            const offsetY = (height - spreadY) / 2 + (isMobile ? 18 : 24);
+
+            constellationCoords = appData.stars.map((star) => ({
+                x: offsetX + star.nx * spreadX,
+                y: offsetY + star.ny * spreadY,
+                baseRadius: isMobile ? 7.5 : 8.5,
+                pulseOffset: star.id * 0.9
+            }));
+        }
+
+        function spawnShootingStar() {
+            const startX = Math.random() * width * 0.85;
+            const startY = Math.random() * height * 0.35;
+            const angle = (Math.PI / 6) + (Math.random() * 0.25); // Diagonal hacia abajo-derecha
+            const speed = Math.random() * 7 + 8;
+
+            shootingStars.push({
+                x: startX,
+                y: startY,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                length: Math.random() * 90 + 70,
+                life: 1.0,
+                decay: Math.random() * 0.015 + 0.012
+            });
+        }
+
+        function spawnStardust(x, y, amount = 14) {
+            for (let i = 0; i < amount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 1.8 + 0.4;
+                stardustParticles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 0.3,
+                    size: Math.random() * 2.4 + 0.8,
+                    alpha: 1,
+                    decay: Math.random() * 0.022 + 0.015
+                });
+            }
+        }
+
+        // Bucle principal de renderizado
+        let time = 0;
+        function render() {
+            time += 0.03;
+            ctx.clearRect(0, 0, width, height);
+
+            // 1. Nebulosa sutil dorada/azul detrás de la constelación
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const nebulaGrad = ctx.createRadialGradient(centerX, centerY, 20, centerX, centerY, Math.max(width, height) * 0.55);
+            nebulaGrad.addColorStop(0, 'rgba(250, 204, 21, 0.045)');
+            nebulaGrad.addColorStop(0.5, 'rgba(30, 58, 138, 0.06)');
+            nebulaGrad.addColorStop(1, 'rgba(4, 6, 14, 0)');
+            ctx.fillStyle = nebulaGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. Estrellas de fondo titilantes
+            for (let i = 0; i < backgroundStars.length; i++) {
+                const s = backgroundStars[i];
+                const twinkle = 0.5 + 0.5 * Math.sin(time * 1.5 + s.twinklePhase);
+                const currentAlpha = s.alpha * (0.4 + 0.6 * twinkle);
+
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                ctx.fillStyle = s.warm
+                    ? `rgba(254, 240, 138, ${currentAlpha})`
+                    : `rgba(226, 232, 240, ${currentAlpha})`;
+                ctx.fill();
+            }
+
+            // 3. Estrellas fugaces ocasionales
+            if (Math.random() < 0.005 && shootingStars.length < 2) {
+                spawnShootingStar();
+            }
+            for (let i = shootingStars.length - 1; i >= 0; i--) {
+                const ss = shootingStars[i];
+                ss.x += ss.vx;
+                ss.y += ss.vy;
+                ss.life -= ss.decay;
+
+                if (ss.life <= 0) {
+                    shootingStars.splice(i, 1);
+                    continue;
+                }
+
+                const tailX = ss.x - (ss.vx / 10) * ss.length;
+                const tailY = ss.y - (ss.vy / 10) * ss.length;
+
+                const grad = ctx.createLinearGradient(ss.x, ss.y, tailX, tailY);
+                grad.addColorStop(0, `rgba(254, 249, 195, ${ss.life})`);
+                grad.addColorStop(0.4, `rgba(250, 204, 21, ${ss.life * 0.5})`);
+                grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+
+                ctx.beginPath();
+                ctx.moveTo(ss.x, ss.y);
+                ctx.lineTo(tailX, tailY);
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+            }
+
+            // 4. Líneas doradas de la constelación
+            const allCompleted = visitedStars.size === appData.stars.length;
+            const lineIntensity = allCompleted ? (0.65 + 0.25 * Math.sin(time * 2)) : 0.32;
+
+            ctx.save();
+            for (const [idxA, idxB] of CONSTELLATION_EDGES) {
+                const pA = constellationCoords[idxA];
+                const pB = constellationCoords[idxB];
+                if (!pA || !pB) continue;
+
+                const bothVisited = visitedStars.has(idxA) && visitedStars.has(idxB);
+                const strokeAlpha = allCompleted ? lineIntensity : (bothVisited ? 0.55 : 0.22);
+
+                ctx.beginPath();
+                ctx.moveTo(pA.x, pA.y);
+                ctx.lineTo(pB.x, pB.y);
+                ctx.strokeStyle = `rgba(250, 204, 21, ${strokeAlpha})`;
+                ctx.lineWidth = allCompleted ? 2.1 : (bothVisited ? 1.6 : 1.1);
+                if (bothVisited || allCompleted) {
+                    ctx.shadowColor = 'rgba(250, 204, 21, 0.75)';
+                    ctx.shadowBlur = allCompleted ? 14 : 8;
+                } else {
+                    ctx.shadowBlur = 0;
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 5. Las 7 Estrellas Amarillas Principales
+            for (let i = 0; i < constellationCoords.length; i++) {
+                const pt = constellationCoords[i];
+                const isVisited = visitedStars.has(i);
+                const isHovered = hoveredStarIndex === i;
+                const pulse = Math.sin(time * 2.2 + pt.pulseOffset);
+
+                const glowRadius = (isHovered ? 38 : (isVisited ? 30 : 25)) + pulse * 5;
+
+                // Halo exterior dorado pulsante
+                const haloGrad = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, glowRadius);
+                haloGrad.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+                haloGrad.addColorStop(0.3, isVisited ? 'rgba(250, 204, 21, 0.6)' : 'rgba(250, 204, 21, 0.42)');
+                haloGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, glowRadius, 0, Math.PI * 2);
+                ctx.fillStyle = haloGrad;
+                ctx.fill();
+
+                // Destello en cruz (puntas de estrella)
+                drawStarSparkle(pt.x, pt.y, pt.baseRadius * (isHovered ? 2.6 : 2.1) + pulse * 1.5, isVisited ? 0.9 : 0.65);
+
+                // Núcleo amarillo brillante
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.baseRadius * (isHovered ? 1.2 : 1), 0, Math.PI * 2);
+                ctx.fillStyle = isVisited ? '#fef08a' : '#facc15';
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 15;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Centro blanco incandescente
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.baseRadius * 0.48, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+
+                // Anillo indicador sutil si aún no ha sido visitada
+                if (!isVisited) {
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, pt.baseRadius + 7 + pulse * 2.5, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(253, 224, 71, ${0.35 - pulse * 0.15})`;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+
+            // 6. Partículas de polvo estelar al tocar
+            for (let i = stardustParticles.length - 1; i >= 0; i--) {
+                const p = stardustParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    stardustParticles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(254, 240, 138, ${p.alpha})`;
+                ctx.fill();
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        function drawStarSparkle(x, y, size, alpha) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = `rgba(254, 249, 195, ${alpha})`;
+
+            // Haz horizontal y vertical afilado
+            for (let r = 0; r < 2; r++) {
+                ctx.rotate((Math.PI / 2) * r);
+                ctx.beginPath();
+                ctx.moveTo(0, -size);
+                ctx.quadraticCurveTo(1.5, -1.5, size, 0);
+                ctx.quadraticCurveTo(1.5, 1.5, 0, size);
+                ctx.quadraticCurveTo(-1.5, 1.5, -size, 0);
+                ctx.quadraticCurveTo(-1.5, -1.5, 0, -size);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        /**
+         * INTERACCIÓN CON EL CIELO Y LAS ESTRELLAS
+         */
+        function getStarAtPosition(clientX, clientY) {
+            const hitRadius = width < 640 ? 34 : 28; // Área táctil amplia para móviles
+            for (let i = 0; i < constellationCoords.length; i++) {
+                const pt = constellationCoords[i];
+                const dist = Math.hypot(clientX - pt.x, clientY - pt.y);
+                if (dist <= hitRadius) {
+                    return i;
+                }
+            }
+            return null;
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const idx = getStarAtPosition(e.clientX, e.clientY);
+            hoveredStarIndex = idx;
+            canvas.style.cursor = idx !== null ? 'pointer' : 'default';
+        });
+
+        canvas.addEventListener('click', (e) => {
+            spawnStardust(e.clientX, e.clientY, 16);
+            const idx = getStarAtPosition(e.clientX, e.clientY);
+            if (idx !== null) {
+                openStarCard(idx);
+            }
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                const touch = e.touches[0];
+                spawnStardust(touch.clientX, touch.clientY, 14);
+            }
+        }, { passive: true });
+
+        function openStarCard(index) {
+            activeStarIndex = index;
+            const star = appData.stars[index];
+
+            // Destello musical armónico en La Mayor si el audio está activo
+            if (isMusicPlaying) {
+                const sparkleNotes = [N.A5, N.B5 || 987.77, N.Cs5 * 2, N.E5 * 2, N.Fs5 * 2, N.Gs5 * 2, N.A5 * 2];
+                playCelestialNote(sparkleNotes[index % sparkleNotes.length], 1.6, 0.035, false);
+            }
+
+            // Registrar como descubierta
+            visitedStars.add(index);
+            updateProgress();
+
+            // Rellenar modal
+            document.getElementById('starModalNumber').textContent = `Estrella ${star.roman} de VII`;
+            document.getElementById('starModalTitle').textContent = star.title;
+            document.getElementById('starModalMessage').textContent = star.message;
+
+            const modal = document.getElementById('starModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeStarCard() {
+            const modal = document.getElementById('starModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeStarIndex = null;
+        }
+
+        function updateProgress() {
+            discoveredCountEl.textContent = visitedStars.size;
+
+            if (visitedStars.size === appData.stars.length) {
+                // Desbloquear botón de carta final
+                finalLetterTriggerContainer.classList.remove('opacity-0', 'translate-y-6', 'pointer-events-none');
+                finalLetterTriggerContainer.classList.add('opacity-100', 'translate-y-0');
+                document.getElementById('subHintDisplay').textContent = "¡Has unido toda nuestra constelación! Tu carta final está lista abajo.";
+            }
+        }
+
+        document.getElementById('closeStarModalBtn').addEventListener('click', closeStarCard);
+        document.getElementById('starModal').addEventListener('click', (e) => {
+            if (e.target.id === 'starModal') closeStarCard();
+        });
+
+        // Carta Final
+        document.getElementById('openFinalLetterBtn').addEventListener('click', () => {
+            if (isMusicPlaying) {
+                playCelestialNote(N.E5, 2.6, 0.04, false);
+                setTimeout(() => playCelestialNote(N.A5, 3.0, 0.045, false), 180);
+            }
+            const modal = document.getElementById('finalLetterModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+
+        document.getElementById('closeFinalLetterBtn').addEventListener('click', () => {
+            const modal = document.getElementById('finalLetterModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        document.getElementById('finalLetterModal').addEventListener('click', (e) => {
+            if (e.target.id === 'finalLetterModal') {
+                e.target.classList.add('hidden');
+                e.target.classList.remove('flex');
+            }
+        });
+
+        /**
+         * PANEL DE PERSONALIZACIÓN (EDITOR SIN CÓDIGO)
+         */
+        const editorModal = document.getElementById('editorModal');
+
+        function openEditor() {
+            document.getElementById('inputMainTitle').value = appData.mainTitle;
+            document.getElementById('inputFinalGreeting').value = appData.finalGreeting;
+            document.getElementById('inputFinalBody').value = appData.finalBody;
+            document.getElementById('inputFinalSignature').value = appData.finalSignature;
+
+            const listContainer = document.getElementById('starsEditorList');
+            listContainer.innerHTML = '';
+
+            appData.stars.forEach((star, idx) => {
+                const item = document.createElement('div');
+                item.className = 'p-3.5 rounded-2xl bg-night-950/60 border border-star-400/20 space-y-2';
+                item.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-star-300">Estrella ${star.roman}</span>
+                    </div>
+                    <input type="text" data-star-title="${idx}" value="${escapeHtml(star.title)}" placeholder="Título de la estrella"
+                        class="w-full px-3 py-1.5 rounded-lg bg-night-900/90 border border-star-400/25 text-amber-50 text-xs sm:text-sm focus:outline-none focus:border-star-300">
+                    <textarea data-star-msg="${idx}" rows="2" placeholder="Mensaje romántico..."
+                        class="w-full px-3 py-1.5 rounded-lg bg-night-900/90 border border-star-400/25 text-slate-200 text-xs sm:text-sm focus:outline-none focus:border-star-300">${escapeHtml(star.message)}</textarea>
+                `;
+                listContainer.appendChild(item);
+            });
+
+            editorModal.classList.remove('hidden');
+            editorModal.classList.add('flex');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2800);
+        }
+
+        document.getElementById('editToggleBtn').addEventListener('click', openEditor);
+
+        document.getElementById('closeEditorBtn').addEventListener('click', () => {
+            editorModal.classList.add('hidden');
+            editorModal.classList.remove('flex');
+        });
+
+        function collectEditorData() {
+            const updated = JSON.parse(JSON.stringify(appData));
+            updated.mainTitle = document.getElementById('inputMainTitle').value.trim() || DEFAULT_DATA.mainTitle;
+            updated.finalGreeting = document.getElementById('inputFinalGreeting').value.trim() || DEFAULT_DATA.finalGreeting;
+            updated.finalBody = document.getElementById('inputFinalBody').value.trim() || DEFAULT_DATA.finalBody;
+            updated.finalSignature = document.getElementById('inputFinalSignature').value.trim() || DEFAULT_DATA.finalSignature;
+
+            updated.stars.forEach((star, idx) => {
+                const titleInput = document.querySelector(`[data-star-title="${idx}"]`);
+                const msgInput = document.querySelector(`[data-star-msg="${idx}"]`);
+                if (titleInput) star.title = titleInput.value.trim() || DEFAULT_DATA.stars[idx].title;
+                if (msgInput) star.message = msgInput.value.trim() || DEFAULT_DATA.stars[idx].message;
+            });
+
+            return updated;
+        }
+
+        document.getElementById('saveEditorBtn').addEventListener('click', () => {
+            const updated = collectEditorData();
+            saveAppData(updated);
+            editorModal.classList.add('hidden');
+            editorModal.classList.remove('flex');
+            showToast('¡Cambios guardados con éxito!');
+        });
+
+        document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+            localStorage.removeItem('constelacion_amor_v1');
+            window.history.replaceState(null, '', window.location.pathname);
+            appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            applyTextsToUI();
+            openEditor();
+            showToast('Textos originales restaurados');
+        });
+
+        // Exportar enlace con los datos codificados en el hash para compartirlo fácilmente
+        document.getElementById('exportLinkBtn').addEventListener('click', () => {
+            const updated = collectEditorData();
+            saveAppData(updated);
+            try {
+                const jsonStr = JSON.stringify(updated);
+                const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+                const shareUrl = `${window.location.origin}${window.location.pathname}#regalo=${encoded}`;
+                window.history.replaceState(null, '', `#regalo=${encoded}`);
+
+                // Copiar al portapapeles de forma compatible con iframes y navegadores
+                const tempInput = document.createElement('textarea');
+                tempInput.value = shareUrl;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+
+                showToast('¡Enlace personalizado copiado!');
+            } catch (e) {
+                showToast('No se pudo generar el enlace');
+            }
+        });
+
+        // Inicialización al cargar la ventana
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            applyTextsToUI();
+            resizeCanvas();
+            render();
+        };
+    </script>
+</body>
+</html>
